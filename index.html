@@ -1,0 +1,2444 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>OCTAGON LEGENDS 2016 - UFC 모바일 게임</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+  }
+
+  body {
+    background-color: #08080b;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+    overflow: hidden;
+    height: 100dvh;
+    width: 100vw;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 상단 HUD */
+  #hud {
+    background: linear-gradient(180deg, #17171f 0%, #0d0d12 100%);
+    padding: 8px 12px 6px;
+    border-bottom: 2px solid #292934;
+    z-index: 10;
+  }
+
+  .top-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+    font-weight: 800;
+    font-size: 11.5px;
+    letter-spacing: 0.4px;
+  }
+
+  .round-badge {
+    background: #d90429;
+    padding: 2px 9px;
+    border-radius: 4px;
+    font-size: 11px;
+    letter-spacing: 0.8px;
+    box-shadow: 0 0 10px rgba(217, 4, 41, 0.55);
+  }
+
+  .timer {
+    font-size: 20px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    color: #f8f9fa;
+    text-shadow: 0 0 8px rgba(255, 255, 255, 0.35);
+  }
+
+  .timer.warning {
+    color: #ff4d6d;
+    text-shadow: 0 0 12px rgba(255, 77, 109, 0.85);
+  }
+
+  .bars-container {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .fighter-hud {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .fighter-hud.ai {
+    align-items: flex-end;
+  }
+
+  .fighter-name {
+    font-size: 11px;
+    font-weight: 800;
+    color: #f1f5f9;
+  }
+
+  .hp-bar-bg {
+    width: 100%;
+    height: 12px;
+    background: #23232c;
+    border-radius: 3px;
+    overflow: hidden;
+    border: 1px solid #3f3f4e;
+  }
+
+  .hp-bar-fill {
+    height: 100%;
+    width: 100%;
+    transition: width 0.1s ease-out;
+  }
+
+  #p1-hp {
+    background: linear-gradient(90deg, #d90429, #ff4d6d);
+  }
+
+  #ai-hp {
+    background: linear-gradient(270deg, #2563eb, #38bdf8);
+    float: right;
+  }
+
+  .stamina-bar-bg {
+    width: 85%;
+    height: 5px;
+    background: #1c1c24;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .stamina-bar-fill {
+    height: 100%;
+    width: 100%;
+    background: #fbbf24;
+    transition: width 0.08s linear;
+  }
+
+  #ai-stamina {
+    float: right;
+  }
+
+  /* 옥타곤 경기장 영역 */
+  #arena-wrapper {
+    flex: 1;
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    background: #0a0a0e;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* 중앙 알림 배너 */
+  #banner {
+    position: absolute;
+    top: 36%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.85);
+    font-size: 26px;
+    font-weight: 900;
+    font-style: italic;
+    color: #fff;
+    text-shadow: 0 4px 20px rgba(0, 0, 0, 0.95), 0 0 25px #d90429;
+    pointer-events: none;
+    opacity: 0;
+    transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    text-align: center;
+    white-space: nowrap;
+    z-index: 15;
+  }
+
+  #banner.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  /* 하단 컨트롤러 */
+  #controls {
+    background: #101015;
+    border-top: 2px solid #262630;
+    padding: 8px 10px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 7px;
+    height: 178px;
+    z-index: 10;
+  }
+
+  /* 왼쪽 이동 & 가드 & 스프롤(태클방어) 패드 */
+  .move-pad {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 6px;
+    width: 38%;
+    height: 100%;
+  }
+
+  /* 오른쪽 스탠딩 타격 & 태클 패드 (3열 x 2행) */
+  .attack-pad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: 1fr 1fr;
+    gap: 6px;
+    width: 60%;
+    height: 100%;
+  }
+
+  /* 그라운드 주짓수 서브미션 패드 */
+  .ground-pad {
+    display: none;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: 1fr 1fr;
+    gap: 7px;
+    width: 100%;
+    height: 100%;
+  }
+
+  .btn {
+    border: none;
+    border-radius: 10px;
+    color: #fff;
+    font-weight: 800;
+    font-size: 11.5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    cursor: pointer;
+    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.65);
+    transition: transform 0.05s, filter 0.1s;
+    padding: 2px;
+    line-height: 1.15;
+  }
+
+  .btn span.sub {
+    font-size: 8.5px;
+    font-weight: 500;
+    opacity: 0.85;
+  }
+
+  .btn:active, .btn.active {
+    transform: translateY(3px);
+    box-shadow: 0 0 0 rgba(0, 0, 0, 0.65);
+    filter: brightness(1.25);
+  }
+
+  .btn-move {
+    background: linear-gradient(180deg, #2b2d42, #1b1c29);
+    border: 1px solid #3f425e;
+    font-size: 16px;
+  }
+
+  .btn-guard {
+    background: linear-gradient(180deg, #2d6a4f, #1b4332);
+    border: 1px solid #52b788;
+    font-size: 11.5px;
+  }
+
+  .btn-sprawl {
+    background: linear-gradient(180deg, #0d9488, #115e59);
+    border: 1px solid #2dd4bf;
+    font-size: 11px;
+  }
+
+  .btn-jab {
+    background: linear-gradient(180deg, #0284c7, #0369a1);
+    border: 1px solid #38bdf8;
+  }
+
+  .btn-hook {
+    background: linear-gradient(180deg, #dc2626, #991b1b);
+    border: 1px solid #f87171;
+  }
+
+  .btn-calf {
+    background: linear-gradient(180deg, #d97706, #92400e);
+    border: 1px solid #fbbf24;
+  }
+
+  .btn-kick {
+    background: linear-gradient(180deg, #ea580c, #9a3412);
+    border: 1px solid #fb923c;
+  }
+
+  .btn-knee {
+    background: linear-gradient(180deg, #db2777, #9d174d);
+    border: 1px solid #f472b6;
+  }
+
+  .btn-tackle {
+    background: linear-gradient(180deg, #7c3aed, #5b21b6);
+    border: 1px solid #a78bfa;
+  }
+
+  /* 주짓수 버튼 색상 */
+  .btn-bjj-armbar {
+    background: linear-gradient(180deg, #2563eb, #1e40af);
+    border: 1px solid #60a5fa;
+    font-size: 14px;
+  }
+  .btn-bjj-rnc {
+    background: linear-gradient(180deg, #dc2626, #991b1b);
+    border: 1px solid #f87171;
+    font-size: 14px;
+  }
+  .btn-bjj-triangle {
+    background: linear-gradient(180deg, #7c3aed, #5b21b6);
+    border: 1px solid #a78bfa;
+    font-size: 14px;
+  }
+  .btn-bjj-pound {
+    background: linear-gradient(180deg, #d97706, #92400e);
+    border: 1px solid #fbbf24;
+    font-size: 14px;
+  }
+
+  /* 시작 / 종료 모달 */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 8, 12, 0.96);
+    backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 14px 16px;
+    z-index: 50;
+    text-align: center;
+    overflow-y: auto;
+  }
+
+  .overlay.hidden {
+    display: none;
+  }
+
+  .logo-title {
+    font-size: 27px;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: -0.8px;
+    background: linear-gradient(90deg, #ffffff, #ef233c);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 2px;
+  }
+
+  .logo-sub {
+    color: #94a3b8;
+    font-size: 11.5px;
+    margin-bottom: 12px;
+  }
+
+  .section-label {
+    width: 100%;
+    max-width: 420px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 800;
+    color: #cbd5e1;
+    margin-bottom: 6px;
+    letter-spacing: 0.3px;
+  }
+
+  /* 8체급 선택 그리드 (사진 표 기준: 플라이급 ~ 헤비급) */
+  .division-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    width: 100%;
+    max-width: 420px;
+    margin-bottom: 12px;
+  }
+
+  .div-btn {
+    background: #171721;
+    border: 1.5px solid #2e2e3d;
+    border-radius: 9px;
+    padding: 6px 4px;
+    color: #e2e8f0;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    transition: all 0.14s;
+  }
+
+  .div-btn .ko {
+    font-size: 11px;
+    font-weight: 800;
+  }
+
+  .div-btn .wt {
+    font-size: 9px;
+    color: #94a3b8;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .div-btn.selected {
+    border-color: #fbbf24;
+    background: #292212;
+    box-shadow: 0 0 12px rgba(251, 191, 36, 0.32);
+    color: #fde68a;
+  }
+
+  .div-btn.selected .wt {
+    color: #fbbf24;
+  }
+
+  /* 체급 내 2016 UFC 선수 카드 선택 */
+  .fighter-select {
+    display: flex;
+    gap: 7px;
+    width: 100%;
+    max-width: 420px;
+    margin-bottom: 14px;
+  }
+
+  .card {
+    flex: 1;
+    background: #171721;
+    border: 2px solid #2e2e3d;
+    border-radius: 11px;
+    padding: 9px 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .card.selected {
+    border-color: #ef233c;
+    background: #28161d;
+    box-shadow: 0 0 16px rgba(239, 35, 60, 0.42);
+  }
+
+  .card .badge {
+    display: inline-block;
+    font-size: 8.5px;
+    font-weight: 800;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: #2b2b38;
+    color: #fbbf24;
+    margin-bottom: 4px;
+  }
+
+  .card h3 {
+    font-size: 11.5px;
+    margin-bottom: 3px;
+    color: #fff;
+    line-height: 1.2;
+  }
+
+  .card p {
+    font-size: 9.2px;
+    color: #94a3b8;
+    line-height: 1.3;
+  }
+
+  .matchup-preview {
+    font-size: 11px;
+    color: #e2e8f0;
+    background: #14141c;
+    border: 1px solid #2a2a38;
+    border-radius: 8px;
+    padding: 6px 10px;
+    width: 100%;
+    max-width: 420px;
+    margin-bottom: 12px;
+  }
+
+  .matchup-preview b {
+    color: #fbbf24;
+  }
+
+  .start-btn {
+    background: linear-gradient(90deg, #d90429, #ef233c);
+    color: #fff;
+    border: none;
+    padding: 12px 34px;
+    font-size: 15px;
+    font-weight: 900;
+    border-radius: 30px;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(217, 4, 41, 0.55);
+    letter-spacing: 0.7px;
+  }
+
+  .start-btn:active {
+    transform: scale(0.96);
+  }
+
+  .tips {
+    margin-top: 11px;
+    font-size: 10.5px;
+    color: #94a3b8;
+    line-height: 1.45;
+    max-width: 400px;
+  }
+</style>
+</head>
+<body>
+
+  <!-- 상단 상태바 -->
+  <div id="hud">
+    <div class="top-row">
+      <span style="color:#ff4d6d;">RED CORNER</span>
+      <span class="round-badge" id="round-text">ROUND 1 / 3</span>
+      <span class="timer" id="timer-text">30</span>
+      <span style="color:#38bdf8;">BLUE CORNER</span>
+    </div>
+    <div class="bars-container">
+      <div class="fighter-hud">
+        <div class="fighter-name" id="p1-label">드미트리우스 존슨</div>
+        <div class="hp-bar-bg"><div class="hp-bar-fill" id="p1-hp"></div></div>
+        <div class="stamina-bar-bg"><div class="stamina-bar-fill" id="p1-stamina"></div></div>
+      </div>
+      <div class="fighter-hud ai">
+        <div class="fighter-name" id="ai-label">헨리 세후도</div>
+        <div class="hp-bar-bg"><div class="hp-bar-fill" id="ai-hp"></div></div>
+        <div class="stamina-bar-bg"><div class="stamina-bar-fill" id="ai-stamina"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 옥타곤 경기장 -->
+  <div id="arena-wrapper">
+    <canvas id="gameCanvas"></canvas>
+    <div id="banner">FIGHT!</div>
+  </div>
+
+  <!-- 하단 조작 버튼 -->
+  <div id="controls">
+    <!-- 스탠딩 이동 & 방어 패드 -->
+    <div class="move-pad" id="move-pad">
+      <button class="btn btn-move" id="btn-left">◀<span class="sub">후퇴</span></button>
+      <button class="btn btn-move" id="btn-right">▶<span class="sub">전진</span></button>
+      <button class="btn btn-guard" id="btn-guard">🛡️ 가드<span class="sub">타격 방어</span></button>
+      <button class="btn btn-sprawl" id="btn-sprawl">🤼 태클방어<span class="sub">스프롤(홀드)</span></button>
+    </div>
+
+    <!-- 스탠딩 공격 패드 -->
+    <div class="attack-pad" id="attack-pad">
+      <button class="btn btn-jab" id="btn-jab">👊 잽<span class="sub">빠른 견제</span></button>
+      <button class="btn btn-hook" id="btn-hook">💥 훅 강타<span class="sub">불주먹 카운터</span></button>
+      <button class="btn btn-knee" id="btn-knee">🚀 플라잉 니킥<span class="sub">도약 강타</span></button>
+      <button class="btn btn-calf" id="btn-calf">🦵 카프킥<span class="sub">이속 저하</span></button>
+      <button class="btn btn-kick" id="btn-kick">🔥 하이킥<span class="sub">긴 리치</span></button>
+      <button class="btn btn-tackle" id="btn-tackle">⚡ 더블렉 태클<span class="sub">그라운드</span></button>
+    </div>
+
+    <!-- 태클 성공 시 나타나는 그라운드 주짓수 패드 -->
+    <div class="ground-pad" id="ground-pad">
+      <button class="btn btn-bjj-armbar" id="btn-armbar">🥋 암바 (ARMBAR)<span class="sub">팔 관절기 서브미션</span></button>
+      <button class="btn btn-bjj-rnc" id="btn-rnc">🐍 백초크 (RNC)<span class="sub">등 뒤 목조르기 탭아웃</span></button>
+      <button class="btn btn-bjj-triangle" id="btn-triangle">🔺 트라이앵글 초크<span class="sub">다리 삼각조르기</span></button>
+      <button class="btn btn-bjj-pound" id="btn-pound">👊 파운딩 연타<span class="sub">안면 타격 데미지</span></button>
+    </div>
+  </div>
+
+  <!-- 타이틀 화면 -->
+  <div class="overlay" id="start-screen">
+    <div class="logo-title">OCTAGON LEGENDS 2016</div>
+    <div class="logo-sub">체급 선택 · 2016 UFC 로스터 · 경기장 전광판</div>
+
+    <div class="section-label">1. 체급 선택 (125 lb ~ 265 lb)</div>
+    <div class="division-grid" id="division-grid">
+      <button class="div-btn selected" data-div="flyweight" onclick="selectDivision('flyweight')">
+        <span class="ko">플라이급</span><span class="wt">125lb·56.7kg</span>
+      </button>
+      <button class="div-btn" data-div="bantamweight" onclick="selectDivision('bantamweight')">
+        <span class="ko">밴텀급</span><span class="wt">135lb·61.2kg</span>
+      </button>
+      <button class="div-btn" data-div="featherweight" onclick="selectDivision('featherweight')">
+        <span class="ko">페더급</span><span class="wt">145lb·65.8kg</span>
+      </button>
+      <button class="div-btn" data-div="lightweight" onclick="selectDivision('lightweight')">
+        <span class="ko">라이트급</span><span class="wt">155lb·70.3kg</span>
+      </button>
+      <button class="div-btn" data-div="welterweight" onclick="selectDivision('welterweight')">
+        <span class="ko">웰터급</span><span class="wt">170lb·77.1kg</span>
+      </button>
+      <button class="div-btn" data-div="middleweight" onclick="selectDivision('middleweight')">
+        <span class="ko">미들급</span><span class="wt">185lb·83.9kg</span>
+      </button>
+      <button class="div-btn" data-div="lightheavyweight" onclick="selectDivision('lightheavyweight')">
+        <span class="ko">라헤급</span><span class="wt">205lb·93.0kg</span>
+      </button>
+      <button class="div-btn" data-div="heavyweight" onclick="selectDivision('heavyweight')">
+        <span class="ko">헤비급</span><span class="wt">265lb·120.2kg</span>
+      </button>
+    </div>
+
+    <div class="section-label">2. 2016 UFC 출전 선수 선택</div>
+    <div class="fighter-select" id="fighter-select"></div>
+
+    <div class="matchup-preview" id="matchup-preview">
+      선택 체급: <b>플라이급 (125 lb / 56.7 kg)</b> · 대진: <b>드미트리우스 존슨</b> vs <b>헨리 세후도</b>
+    </div>
+
+    <button class="start-btn" onclick="startGame()">옥타곤 입장 (FIGHT)</button>
+
+    <div class="tips">
+      📺 <b>전광판 연동:</b> 선택한 체급과 2016 UFC 선수 매치업, 실시간 체력·라운드·자막이 전광판에 표시됩니다.
+    </div>
+  </div>
+
+  <!-- 결과 화면 -->
+  <div class="overlay hidden" id="end-screen">
+    <div class="logo-title" id="result-title">VICTORY!</div>
+    <div class="logo-sub" id="result-desc">1라운드 KO 승리!</div>
+    <button class="start-btn" onclick="resetToMenu()">다시 도전하기</button>
+  </div>
+
+<script>
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // 2016 UFC 체급별 선수 데이터 (사진 체급표 기준 8체급)
+  const DIVISIONS = {
+    flyweight: {
+      ko: '플라이급',
+      limitText: '125 lb / 56.7 kg',
+      fighters: [
+        {
+          id: 'dj',
+          name: '드미트리우스 존슨',
+          role: '챔피언 · 올라운더',
+          desc: '초고속 스텝 & 콤보<br>균형 잡힌 타격·레슬링',
+          skinBase: '#5c3824', skinShade: '#3d2214', shorts: '#111827', trim: '#fbbf24',
+          hair: 'bald', speed: 282, hp: 100, punch: 1.08, kick: 1.08, grapple: 1.15
+        },
+        {
+          id: 'cejudo',
+          name: '헨리 세후도',
+          role: '올림픽 레슬러',
+          desc: '폭발적 더블렉 태클<br>밀착 그래플링 압박',
+          skinBase: '#c68642', skinShade: '#9c622b', shorts: '#1e293b', trim: '#38bdf8',
+          hair: 'short', speed: 262, hp: 104, punch: 1.02, kick: 1.02, grapple: 1.28
+        },
+        {
+          id: 'benavidez',
+          name: '조셉 베나비데즈',
+          role: '컨텐더 · 러시',
+          desc: '빠른 인앤아웃 펀치<br>끈질긴 스탠딩 공방',
+          skinBase: '#d49b6a', skinShade: '#a87043', shorts: '#27272a', trim: '#f87171',
+          hair: 'short', speed: 268, hp: 100, punch: 1.14, kick: 1.04, grapple: 1.05
+        }
+      ]
+    },
+    bantamweight: {
+      ko: '밴텀급',
+      limitText: '135 lb / 61.2 kg',
+      fighters: [
+        {
+          id: 'cruz',
+          name: '도미닉 크루즈',
+          role: '2016 챔피언 · 스텝',
+          desc: '현란한 풋워크 & 카운터<br>빠른 아웃파이팅',
+          skinBase: '#c68642', skinShade: '#9c622b', shorts: '#111827', trim: '#38bdf8',
+          hair: 'short', speed: 284, hp: 102, punch: 1.04, kick: 1.06, grapple: 1.12
+        },
+        {
+          id: 'dillashaw',
+          name: 'TJ 딜라쇼',
+          role: '킥복서 · 레슬러',
+          desc: '다채로운 킥 & 스위치<br>빠른 템포의 압박',
+          skinBase: '#d8a072', skinShade: '#ab7449', shorts: '#18181b', trim: '#eab308',
+          hair: 'short', speed: 274, hp: 100, punch: 1.10, kick: 1.18, grapple: 1.10
+        },
+        {
+          id: 'garbrandt',
+          name: '코디 가브란트',
+          role: '2016 신성 · 펀처',
+          desc: '날카로운 훅 & 스피드<br>초반 폭발적 화력',
+          skinBase: '#d9a377', skinShade: '#b0784c', shorts: '#09090b', trim: '#ef4444',
+          hair: 'mohawk', speed: 272, hp: 98, punch: 1.24, kick: 1.02, grapple: 0.96
+        }
+      ]
+    },
+    featherweight: {
+      ko: '페더급',
+      limitText: '145 lb / 65.8 kg',
+      fighters: [
+        {
+          id: 'aldo',
+          name: '조제 알도',
+          role: '2016 챔피언 · 로우킥',
+          desc: '파괴적 카프/로우킥<br>철벽 테클 방어',
+          skinBase: '#b87d4b', skinShade: '#8f5b30', shorts: '#111827', trim: '#fbbf24',
+          hair: 'bald', speed: 260, hp: 104, punch: 1.12, kick: 1.26, grapple: 1.08
+        },
+        {
+          id: 'holloway',
+          name: '맥스 할로웨이',
+          role: '볼륨 스트라이커',
+          desc: '쉴 새 없는 타격 연타<br>높은 스태미나 회복력',
+          skinBase: '#c98e5b', skinShade: '#9e6637', shorts: '#1e1b4b', trim: '#a78bfa',
+          hair: 'short', speed: 266, hp: 106, punch: 1.12, kick: 1.12, grapple: 1.02
+        },
+        {
+          id: 'choi',
+          name: '최두호',
+          role: '코리안 슈퍼보이 · KO',
+          desc: '정확한 스트레이트·훅<br>2016 명승부 스트라이커',
+          skinBase: '#e3b68b', skinShade: '#bd8d60', shorts: '#0f172a', trim: '#ef233c',
+          hair: 'short', speed: 254, hp: 98, punch: 1.22, kick: 1.06, grapple: 0.95
+        }
+      ]
+    },
+    lightweight: {
+      ko: '라이트급',
+      limitText: '155 lb / 70.3 kg',
+      fighters: [
+        {
+          id: 'conor',
+          name: '코너 맥그리거',
+          role: '2016 두 체급 챔피언',
+          desc: '날카로운 왼손 카운터<br>화끈한 스탠딩 타격',
+          skinBase: '#f1c6a7', skinShade: '#c99878', shorts: '#111827', trim: '#10b981',
+          hair: 'beard', speed: 258, hp: 100, punch: 1.28, kick: 1.12, grapple: 0.94
+        },
+        {
+          id: 'alvarez',
+          name: '에디 알바레즈',
+          role: '2016 챔피언 · 브롤러',
+          desc: '근접 난전 & 레슬링<br>터프한 맷집과 압박',
+          skinBase: '#d19666', skinShade: '#a46c40', shorts: '#18181b', trim: '#f59e0b',
+          hair: 'short', speed: 248, hp: 108, punch: 1.14, kick: 1.02, grapple: 1.14
+        },
+        {
+          id: 'diaz',
+          name: '네이트 디아즈',
+          role: '복싱 · 주짓수 스페셜리스트',
+          desc: '긴 잽 & 그라운드 서브미션<br>지치지 않는 체력전',
+          skinBase: '#c68642', skinShade: '#9c622b', shorts: '#09090b', trim: '#f8fafc',
+          hair: 'short', speed: 242, hp: 106, punch: 1.12, kick: 0.98, grapple: 1.20
+        }
+      ]
+    },
+    welterweight: {
+      ko: '웰터급',
+      limitText: '170 lb / 77.1 kg',
+      fighters: [
+        {
+          id: 'woodley',
+          name: '타이론 우들리',
+          role: '2016 챔피언 · 파워',
+          desc: '폭발적 오버핸드·훅<br>단단한 레슬링 베이스',
+          skinBase: '#5c3824', skinShade: '#3d2214', shorts: '#111827', trim: '#fbbf24',
+          hair: 'short', speed: 242, hp: 106, punch: 1.26, kick: 1.04, grapple: 1.16
+        },
+        {
+          id: 'wonderboy',
+          name: '스티븐 톰슨',
+          role: '가라데 · 킥복서',
+          desc: '원거리 하이킥 & 니킥<br>날렵한 아웃스텝',
+          skinBase: '#e4b891', skinShade: '#ba8c66', shorts: '#1e293b', trim: '#38bdf8',
+          hair: 'short', speed: 256, hp: 100, punch: 1.06, kick: 1.26, grapple: 0.96
+        },
+        {
+          id: 'lawler',
+          name: '로비 라울러',
+          role: '전 챔피언 · 난전왕',
+          desc: '묵직한 펀치 & 난전 투혼<br>강한 스탠딩 압박',
+          skinBase: '#cf9263', skinShade: '#a3693d', shorts: '#18181b', trim: '#dc2626',
+          hair: 'beard', speed: 240, hp: 108, punch: 1.22, kick: 1.06, grapple: 1.04
+        }
+      ]
+    },
+    middleweight: {
+      ko: '미들급',
+      limitText: '185 lb / 83.9 kg',
+      fighters: [
+        {
+          id: 'bisping',
+          name: '마이클 비스핑',
+          role: '2016 챔피언 · 볼륨',
+          desc: '빠른 잽·원투 연계<br>끈질긴 체력과 스텝',
+          skinBase: '#ecc09f', skinShade: '#c29272', shorts: '#111827', trim: '#ef4444',
+          hair: 'short', speed: 244, hp: 106, punch: 1.12, kick: 1.08, grapple: 1.02
+        },
+        {
+          id: 'rockhold',
+          name: '루크 락홀드',
+          role: '킥복싱 · 그래플러',
+          desc: '날카로운 킥 & 그라운드<br>큰 리치와 압박',
+          skinBase: '#e2b28b', skinShade: '#b8865f', shorts: '#0f172a', trim: '#fbbf24',
+          hair: 'short', speed: 234, hp: 104, punch: 1.10, kick: 1.22, grapple: 1.18
+        },
+        {
+          id: 'jacare',
+          name: '호나우두 자카레',
+          role: 'BJJ 마스터 · 펀처',
+          desc: '강력한 오버핸드 펀치<br>최상위권 서브미션',
+          skinBase: '#b87d4b', skinShade: '#8f5b30', shorts: '#18181b', trim: '#10b981',
+          hair: 'mohawk', speed: 228, hp: 110, punch: 1.20, kick: 1.00, grapple: 1.26
+        }
+      ]
+    },
+    lightheavyweight: {
+      ko: '라이트헤비급',
+      limitText: '205 lb / 93.0 kg',
+      fighters: [
+        {
+          id: 'dc',
+          name: '다니엘 코미어',
+          role: '2016 챔피언 · 레슬러',
+          desc: '더티복싱 & 슬램 테클<br>묵직한 클린치·그라운드',
+          skinBase: '#5c3824', skinShade: '#3d2214', shorts: '#111827', trim: '#fbbf24',
+          hair: 'beard', speed: 224, hp: 116, punch: 1.16, kick: 0.98, grapple: 1.28
+        },
+        {
+          id: 'rumble',
+          name: '앤서니 존슨',
+          role: '초강타 KO 펀처',
+          desc: '한 방 KO 파워 훅·킥<br>폭발적 타격 위력',
+          skinBase: '#4a2c1c', skinShade: '#2e190f', shorts: '#09090b', trim: '#ef4444',
+          hair: 'bald', speed: 228, hp: 108, punch: 1.32, kick: 1.16, grapple: 1.02
+        },
+        {
+          id: 'glover',
+          name: '글로버 테세이라',
+          role: '파워 펀처 · 그래플러',
+          desc: '묵직한 훅 & 그라운드<br>노련한 압박 운영',
+          skinBase: '#c68642', skinShade: '#9c622b', shorts: '#1e293b', trim: '#f59e0b',
+          hair: 'bald', speed: 216, hp: 112, punch: 1.22, kick: 1.00, grapple: 1.16
+        }
+      ]
+    },
+    heavyweight: {
+      ko: '헤비급',
+      limitText: '265 lb / 120.2 kg',
+      fighters: [
+        {
+          id: 'miocic',
+          name: '스티페 미오치치',
+          role: '2016 챔피언 · 헤비펀처',
+          desc: '묵직한 펀치 & 레슬링<br>안정적인 밸런스와 파워',
+          skinBase: '#e4b891', skinShade: '#ba8c66', shorts: '#111827', trim: '#ef4444',
+          hair: 'short', speed: 216, hp: 120, punch: 1.26, kick: 1.02, grapple: 1.15
+        },
+        {
+          id: 'werdum',
+          name: '파브리시우 베우둠',
+          role: 'BJJ 월드 챔피언',
+          desc: '정교한 킥·니킥 & 주짓수<br>노련한 그라운드 위협',
+          skinBase: '#d49b6a', skinShade: '#a87043', shorts: '#18181b', trim: '#eab308',
+          hair: 'beard', speed: 206, hp: 118, punch: 1.10, kick: 1.14, grapple: 1.26
+        },
+        {
+          id: 'overeem',
+          name: '알리스타 오브레임',
+          role: 'K-1 킥복서 · 니킥',
+          desc: '위력적 니킥·하이킥·훅<br>날카로운 카운터 타격',
+          skinBase: '#5c3824', skinShade: '#3d2214', shorts: '#0f172a', trim: '#38bdf8',
+          hair: 'mohawk', speed: 212, hp: 114, punch: 1.22, kick: 1.24, grapple: 1.04
+        }
+      ]
+    }
+  };
+
+  let selectedDivision = 'flyweight';
+  let selectedFighterId = DIVISIONS.flyweight.fighters[0].id;
+
+  function getFighterById(id) {
+    for (const divKey of Object.keys(DIVISIONS)) {
+      const found = DIVISIONS[divKey].fighters.find(f => f.id === id);
+      if (found) return found;
+    }
+    return DIVISIONS.flyweight.fighters[0];
+  }
+
+  function getOpponentInDivision(divKey, p1Id) {
+    const list = DIVISIONS[divKey].fighters;
+    return list.find(f => f.id !== p1Id) || list[0];
+  }
+
+  function renderFighterCards() {
+    const div = DIVISIONS[selectedDivision];
+    const container = document.getElementById('fighter-select');
+    container.innerHTML = '';
+
+    div.fighters.forEach(f => {
+      const card = document.createElement('div');
+      card.className = 'card' + (f.id === selectedFighterId ? ' selected' : '');
+      card.onclick = () => {
+        selectedFighterId = f.id;
+        renderFighterCards();
+        updateMatchupPreview();
+      };
+      card.innerHTML = `
+        <div class="badge">${f.role}</div>
+        <h3>${f.name}</h3>
+        <p>${f.desc}</p>
+      `;
+      container.appendChild(card);
+    });
+  }
+
+  function selectDivision(divKey) {
+    selectedDivision = divKey;
+    document.querySelectorAll('.div-btn').forEach(btn => {
+      btn.classList.toggle('selected', btn.dataset.div === divKey);
+    });
+    selectedFighterId = DIVISIONS[divKey].fighters[0].id;
+    renderFighterCards();
+    updateMatchupPreview();
+  }
+
+  function updateMatchupPreview() {
+    const div = DIVISIONS[selectedDivision];
+    const p1 = getFighterById(selectedFighterId);
+    const aiF = getOpponentInDivision(selectedDivision, selectedFighterId);
+    document.getElementById('matchup-preview').innerHTML =
+      `체급: <b>${div.ko} (${div.limitText})</b> · 대진: <b>${p1.name}</b> vs <b>${aiF.name}</b>`;
+  }
+
+  renderFighterCards();
+  updateMatchupPreview();
+
+  // 효과음 생성기 (Web Audio API)
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  let audioCtx = null;
+
+  function playSound(type) {
+    try {
+      if (!audioCtx) audioCtx = new AudioContext();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      const now = audioCtx.currentTime;
+
+      if (type === 'jab') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(195, now);
+        osc.frequency.exponentialRampToValueAtTime(55, now + 0.08);
+        gain.gain.setValueAtTime(0.32, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      } else if (type === 'touch') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(120, now + 0.09);
+        gain.gain.setValueAtTime(0.35, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.09);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      } else if (type === 'tick') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      } else if (type === 'heavy') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(130, now);
+        osc.frequency.exponentialRampToValueAtTime(26, now + 0.22);
+        gain.gain.setValueAtTime(0.58, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+        osc.start(now);
+        osc.stop(now + 0.22);
+      } else if (type === 'calf') {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(150, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.12);
+        gain.gain.setValueAtTime(0.45, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      } else if (type === 'slam') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(95, now);
+        osc.frequency.exponentialRampToValueAtTime(20, now + 0.35);
+        gain.gain.setValueAtTime(0.75, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+        osc.start(now);
+        osc.stop(now + 0.35);
+      } else if (type === 'sub') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(440, now + 0.35);
+        gain.gain.setValueAtTime(0.45, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+        osc.start(now);
+        osc.stop(now + 0.35);
+      } else if (type === 'block') {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(115, now);
+        osc.frequency.exponentialRampToValueAtTime(65, now + 0.06);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.06);
+        osc.start(now);
+        osc.stop(now + 0.06);
+      } else if (type === 'bell') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, now);
+        gain.gain.setValueAtTime(0.42, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+        osc.start(now);
+        osc.stop(now + 0.85);
+      } else if (type === 'fanfare') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.15);
+        osc.frequency.setValueAtTime(783.99, now + 0.3);
+        osc.frequency.setValueAtTime(1046.5, now + 0.45);
+        gain.gain.setValueAtTime(0.35, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
+        osc.start(now);
+        osc.stop(now + 1.1);
+      }
+    } catch (e) {}
+  }
+
+  // 전체 데미지 스케일
+  const DAMAGE_SCALE = 0.68;
+
+  // 전광판 상태
+  let jumbotronTicker = "UFC 2016 OCTAGON LIVE";
+
+  let gamePhase = 'menu';
+  let round = 1;
+  const maxRounds = 3;
+  const roundDuration = 30;
+  let timeLeft = roundDuration;
+  let lastTime = 0;
+  let timerAccum = 0;
+  let screenShake = 0;
+  let particles = [];
+  let floatingTexts = [];
+  let crowdMembers = [];
+  let groundMode = false;
+  let groundTimer = 0;
+
+  let introTimer = 0;
+  let gloveTouched = false;
+  let lastCountSec = 4;
+
+  let celebTimer = 0;
+  let winMethodText = '';
+  let danaX = 0;
+  let beltAwarded = false;
+
+  const keys = { left: false, right: false, guard: false, sprawl: false };
+
+  function initCrowd() {
+    crowdMembers = [];
+    const cols = Math.ceil(canvas.width / 22) + 2;
+    const rows = 3;
+    const colors = ['#1e293b', '#334155', '#27272a', '#3f3f46', '#1f2937', '#475569'];
+    const accentColors = ['#ef233c', '#3b82f6', '#eab308', '#94a3b8', '#ffffff'];
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        crowdMembers.push({
+          row: r,
+          x: c * 22 + (r % 2) * 11,
+          phase: Math.random() * Math.PI * 2,
+          shirt: Math.random() < 0.25 ? accentColors[Math.floor(Math.random() * accentColors.length)] : colors[Math.floor(Math.random() * colors.length)],
+          hasPhone: Math.random() < 0.08
+        });
+      }
+    }
+  }
+
+  function resizeCanvas() {
+    const wrapper = document.getElementById('arena-wrapper');
+    canvas.width = wrapper.clientWidth;
+    canvas.height = wrapper.clientHeight;
+    initCrowd();
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  function setGroundUI(active) {
+    groundMode = active;
+    document.getElementById('move-pad').style.display = active ? 'none' : 'grid';
+    document.getElementById('attack-pad').style.display = active ? 'none' : 'grid';
+    document.getElementById('ground-pad').style.display = active ? 'grid' : 'none';
+  }
+
+  // 심판(Referee) 객체
+  const referee = {
+    x: canvas.width * 0.5,
+    dir: 1,
+    action: 'watch',
+    update(dt, p1, ai) {
+      const midX = (p1.x + ai.x) / 2;
+      const targetX = groundMode ? midX : midX + (midX > canvas.width * 0.5 ? -85 : 85);
+      this.x += (targetX - this.x) * 4 * dt;
+      this.dir = midX >= this.x ? 1 : -1;
+      if (p1.state === 'ko' || ai.state === 'ko') {
+        this.action = 'wave';
+        const koTarget = p1.state === 'ko' ? p1.x : ai.x;
+        this.x += (koTarget - this.x) * 6 * dt;
+      } else {
+        this.action = 'watch';
+      }
+    },
+    draw() {
+      const groundY = canvas.height * 0.82 - 16;
+      ctx.save();
+      ctx.translate(this.x, groundY);
+
+      const crouch = groundMode ? 22 : 0;
+      const bounce = groundMode ? 0 : Math.sin(Date.now() * 0.008) * 1.5;
+      ctx.translate(0, bounce + crouch);
+
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath();
+      ctx.ellipse(0, -crouch, 22, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#18181b';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-6, -38);
+      ctx.lineTo(-9, -3 - crouch * 0.6);
+      ctx.moveTo(6, -38);
+      ctx.lineTo(9, -3 - crouch * 0.6);
+      ctx.stroke();
+
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.roundRect(-13, -78, 26, 42, 6);
+      ctx.fill();
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(-5, -78, 10, 4);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(4, -68, 5, 4);
+
+      ctx.fillStyle = '#d4a373';
+      ctx.beginPath();
+      ctx.arc(0, -91, 11, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#27272a';
+      ctx.beginPath();
+      ctx.arc(0, -94, 11, Math.PI, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#d4a373';
+      ctx.lineWidth = 6;
+      if (this.action === 'wave') {
+        const wave = Math.sin(Date.now() * 0.025) * 14;
+        ctx.beginPath();
+        ctx.moveTo(-11, -72);
+        ctx.lineTo(-26, -85 + wave);
+        ctx.moveTo(11, -72);
+        ctx.lineTo(26, -85 - wave);
+        ctx.stroke();
+
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath();
+        ctx.arc(-26, -85 + wave, 4.5, 0, Math.PI * 2);
+        ctx.arc(26, -85 - wave, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(8 * this.dir, -72);
+        ctx.lineTo(18 * this.dir, -56);
+        ctx.stroke();
+
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath();
+        ctx.arc(18 * this.dir, -56, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+  };
+
+  // 데이나 화이트
+  function drawDanaWhite(x, groundY, hasBelt) {
+    ctx.save();
+    ctx.translate(x, groundY);
+
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 26, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#18181b';
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-7, -42);
+    ctx.lineTo(-10, -4);
+    ctx.moveTo(7, -42);
+    ctx.lineTo(10, -4);
+    ctx.stroke();
+
+    ctx.fillStyle = '#111827';
+    ctx.beginPath();
+    ctx.roundRect(-16, -88, 32, 48, 7);
+    ctx.fill();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(-5, -88);
+    ctx.lineTo(5, -88);
+    ctx.lineTo(0, -68);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#e09f7d';
+    ctx.beginPath();
+    ctx.arc(0, -102, 13.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#7c2d12';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(-2, -99, 5, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#111827';
+    ctx.lineWidth = 8;
+    if (hasBelt) {
+      ctx.beginPath();
+      ctx.moveTo(-12, -80);
+      ctx.lineTo(-22, -68);
+      ctx.moveTo(12, -80);
+      ctx.lineTo(-14, -68);
+      ctx.stroke();
+
+      drawUFCBelt(-22, -68, 0.85);
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(-14, -80);
+      ctx.lineTo(-24, -95);
+      ctx.moveTo(14, -80);
+      ctx.lineTo(24, -95);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  // 황금 UFC 챔피언 벨트
+  function drawUFCBelt(bx, by, scale = 1.0) {
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = '#09090b';
+    ctx.beginPath();
+    ctx.roundRect(-24, -6, 48, 12, 4);
+    ctx.fill();
+
+    ctx.fillStyle = '#eab308';
+    ctx.beginPath();
+    ctx.arc(-14, 0, 5, 0, Math.PI * 2);
+    ctx.arc(14, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fbbf24';
+    ctx.strokeStyle = '#b45309';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-10, -9, 20, 18, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.arc(0, 0, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  class Fighter {
+    constructor(isPlayer, profile) {
+      this.isPlayer = isPlayer;
+      this.profile = profile;
+      this.resetStats();
+    }
+
+    resetStats() {
+      this.maxHp = this.profile.hp;
+      this.baseSpeed = this.profile.speed;
+      this.punchMult = this.profile.punch;
+      this.kickMult = this.profile.kick;
+      this.grappleMult = this.profile.grapple;
+
+      this.hp = this.maxHp;
+      this.stamina = 100;
+      this.x = this.isPlayer ? canvas.width * 0.26 : canvas.width * 0.74;
+      this.dir = this.isPlayer ? 1 : -1;
+      this.state = 'idle';
+      this.attackType = null;
+      this.bjjType = null;
+      this.stateTimer = 0;
+      this.hitApplied = false;
+      this.aiCooldown = 0.55;
+      this.calfSlowTimer = 0;
+
+      this.celebOffsetY = 0;
+      this.celebRot = 0;
+      this.hasBelt = false;
+    }
+
+    startAttack(type) {
+      if (this.state !== 'idle' && this.state !== 'guard' && this.state !== 'sprawl') return;
+
+      const costs = { jab: 9, hook: 20, calf: 16, kick: 24, knee: 32, tackle: 35 };
+      const durations = { jab: 0.23, hook: 0.44, calf: 0.36, kick: 0.48, knee: 0.56, tackle: 0.50 };
+
+      if (this.stamina < costs[type]) {
+        if (this.isPlayer) addFloatingText(this.x, canvas.height * 0.45, "스태미나 부족!", "#fbbf24");
+        return;
+      }
+
+      this.stamina -= costs[type];
+      this.state = 'attack';
+      this.attackType = type;
+      this.stateTimer = durations[type];
+      this.hitApplied = false;
+
+      if (type === 'knee') {
+        this.x += this.dir * 58;
+      } else if (type === 'tackle') {
+        this.x += this.dir * 54;
+      }
+    }
+
+    executeGroundMove(moveType, opponent) {
+      if (!groundMode || this.state !== 'ground_top') return;
+
+      this.bjjType = moveType;
+      const hitY = canvas.height * 0.72;
+
+      if (moveType === 'pound') {
+        const dmg = Math.max(2, Math.round(13 * this.grappleMult * DAMAGE_SCALE));
+        opponent.hp = Math.max(0, opponent.hp - dmg);
+        jumbotronTicker = `GROUND & POUND! -${dmg} DMG`;
+        playSound('heavy');
+        screenShake = 10;
+        spawnParticles(opponent.x, hitY, '#ef233c', 14);
+        addFloatingText(opponent.x, hitY - 25, `GROUND & POUND! -${dmg}`, '#fbbf24');
+
+        if (opponent.hp <= 0) {
+          opponent.state = 'ko';
+          startCelebrationOrEnd(this, 'KO');
+          return;
+        }
+        this.exitGround(opponent);
+        return;
+      }
+
+      const subNames = {
+        armbar: '암바 (ARMBAR)',
+        rnc: '백초크 (REAR NAKED CHOKE)',
+        triangle: '트라이앵글 초크 (TRIANGLE)'
+      };
+      const baseSubDmg = { armbar: 22, rnc: 26, triangle: 24 }[moveType];
+      const dmg = Math.max(4, Math.round(baseSubDmg * this.grappleMult * DAMAGE_SCALE));
+
+      this.state = 'bjj_lock';
+      opponent.state = 'bjj_trapped';
+      jumbotronTicker = `${subNames[moveType]} LOCKED IN!`;
+      playSound('sub');
+      screenShake = 11;
+      spawnParticles(opponent.x, hitY, '#60a5fa', 16);
+
+      const hpRatioAfter = (opponent.hp - dmg) / opponent.maxHp;
+      if (opponent.hp - dmg <= 0 || hpRatioAfter <= 0.22) {
+        opponent.hp = 0;
+        jumbotronTicker = `TAP OUT! ${subNames[moveType]}`;
+        addFloatingText(opponent.x, hitY - 35, `TAP OUT! ${subNames[moveType]}`, '#38bdf8');
+        setTimeout(() => {
+          opponent.state = 'ko';
+          startCelebrationOrEnd(this, 'SUBMISSION', subNames[moveType]);
+        }, 420);
+      } else {
+        opponent.hp = Math.max(1, opponent.hp - dmg);
+        addFloatingText(opponent.x, hitY - 35, `${subNames[moveType]}! -${dmg}`, '#93c5fd');
+        setTimeout(() => {
+          if (gamePhase === 'fight') this.exitGround(opponent);
+        }, 620);
+      }
+    }
+
+    exitGround(opponent) {
+      setGroundUI(false);
+      this.state = 'idle';
+      this.bjjType = null;
+      opponent.state = 'idle';
+      opponent.bjjType = null;
+      opponent.x += this.dir * 38;
+      jumbotronTicker = "BACK TO THE FEET!";
+    }
+
+    update(dt, opponent) {
+      if (this.calfSlowTimer > 0) {
+        this.calfSlowTimer = Math.max(0, this.calfSlowTimer - dt);
+      }
+
+      if (this.state !== 'ko' && this.state !== 'downed' && this.state !== 'ground_top' && this.state !== 'bjj_lock' && this.state !== 'bjj_trapped') {
+        this.dir = opponent.x >= this.x ? 1 : -1;
+      }
+
+      if (this.state === 'idle') {
+        this.stamina = Math.min(100, this.stamina + 24 * dt);
+      } else if (this.state === 'guard') {
+        this.stamina = Math.min(100, this.stamina + 10 * dt);
+      } else if (this.state === 'sprawl') {
+        this.stamina = Math.max(0, this.stamina - 14 * dt);
+        if (this.stamina <= 2) {
+          this.state = 'idle';
+          if (this.isPlayer) keys.sprawl = false;
+        }
+      }
+
+      if (groundMode && this.isPlayer && this.state === 'ground_top') {
+        groundTimer -= dt;
+        if (groundTimer <= 0) {
+          this.executeGroundMove('pound', opponent);
+        }
+      }
+
+      if (this.stateTimer > 0) {
+        this.stateTimer -= dt;
+
+        if (this.state === 'attack' && !this.hitApplied) {
+          const hitPoint = { jab: 0.13, hook: 0.22, calf: 0.18, kick: 0.24, knee: 0.28, tackle: 0.28 }[this.attackType];
+          if (this.stateTimer <= hitPoint) {
+            this.hitApplied = true;
+            this.checkHit(opponent);
+          }
+        }
+
+        if (this.stateTimer <= 0 && this.state !== 'ko' && !groundMode) {
+          if (this.isPlayer) {
+            this.state = keys.sprawl ? 'sprawl' : (keys.guard ? 'guard' : 'idle');
+          } else {
+            this.state = 'idle';
+          }
+          this.attackType = null;
+        }
+      }
+
+      if (this.isPlayer && (this.state === 'idle' || this.state === 'guard' || this.state === 'sprawl') && !groundMode) {
+        if (keys.sprawl && this.stamina > 3) {
+          this.state = 'sprawl';
+        } else if (keys.guard) {
+          this.state = 'guard';
+        } else {
+          this.state = 'idle';
+        }
+
+        const slowFactor = this.calfSlowTimer > 0 ? 0.55 : 1.0;
+        const guardFactor = (this.state === 'guard' || this.state === 'sprawl') ? 0.45 : 1.0;
+        const currentSpeed = this.baseSpeed * slowFactor * guardFactor;
+
+        if (keys.left) this.x -= currentSpeed * dt;
+        if (keys.right) this.x += currentSpeed * dt;
+      }
+
+      if (!this.isPlayer && this.state !== 'ko' && opponent.state !== 'ko') {
+        this.updateAI(dt, opponent);
+      }
+
+      const margin = 48;
+      this.x = Math.max(margin, Math.min(canvas.width - margin, this.x));
+      if (!groundMode) {
+        const dist = Math.abs(this.x - opponent.x);
+        if (dist < 48) {
+          const push = (48 - dist) / 2;
+          if (this.x < opponent.x) {
+            this.x -= push;
+            opponent.x += push;
+          } else {
+            this.x += push;
+            opponent.x -= push;
+          }
+        }
+      }
+    }
+
+    updateAI(dt, player) {
+      if (groundMode) {
+        if (this.state === 'ground_top') {
+          this.aiCooldown -= dt;
+          if (this.aiCooldown <= 0) {
+            const moves = ['rnc', 'armbar', 'triangle', 'pound'];
+            const pick = moves[Math.floor(Math.random() * moves.length)];
+            this.executeGroundMove(pick, player);
+          }
+        }
+        return;
+      }
+
+      const dist = Math.abs(this.x - player.x);
+      this.aiCooldown -= dt;
+      const slowFactor = this.calfSlowTimer > 0 ? 0.55 : 1.0;
+
+      if (this.state === 'idle' || this.state === 'guard' || this.state === 'sprawl') {
+        if (player.state === 'attack' && player.attackType === 'tackle' && dist < 120 && this.stamina > 15 && Math.random() < 0.14 * round) {
+          this.state = 'sprawl';
+          return;
+        }
+        if (player.state === 'attack' && player.attackType !== 'tackle' && dist < 115 && this.stamina > 15 && Math.random() < 0.08 * round) {
+          this.state = 'guard';
+          return;
+        }
+        if ((this.state === 'guard' || this.state === 'sprawl') && player.state !== 'attack') {
+          this.state = 'idle';
+        }
+
+        if (dist > 88) {
+          this.x += this.dir * (this.baseSpeed * 0.88 * slowFactor) * dt;
+        } else if (dist < 55 && this.stamina < 25) {
+          this.x -= this.dir * (this.baseSpeed * 0.72 * slowFactor) * dt;
+        }
+
+        if (this.aiCooldown <= 0 && dist <= 122) {
+          const r = Math.random();
+          if (dist > 95 && this.stamina >= 32 && r < 0.30) {
+            this.startAttack('knee');
+          } else if (dist > 85 && this.stamina >= 24) {
+            this.startAttack('kick');
+          } else if (r < 0.30) {
+            this.startAttack('jab');
+          } else if (r < 0.50) {
+            this.startAttack('calf');
+          } else if (r < 0.72) {
+            this.startAttack('hook');
+          } else if (this.stamina >= 35) {
+            this.startAttack('tackle');
+          }
+          this.aiCooldown = Math.max(0.32, (0.82 - round * 0.14) + Math.random() * 0.32);
+        }
+      }
+    }
+
+    checkHit(opponent) {
+      const ranges = { jab: 84, hook: 94, calf: 105, kick: 116, knee: 124, tackle: 118 };
+      const dist = Math.abs(this.x - opponent.x);
+      if (dist > ranges[this.attackType]) return;
+
+      const hitY = canvas.height * 0.54;
+
+      if (this.attackType === 'tackle') {
+        if (opponent.state === 'sprawl') {
+          const sprawlCounterDmg = Math.max(2, Math.round(12 * DAMAGE_SCALE));
+          this.hp = Math.max(0, this.hp - sprawlCounterDmg);
+          this.state = 'hurt';
+          this.stateTimer = 0.42;
+          this.x -= this.dir * 34;
+
+          jumbotronTicker = `SPRAWL COUNTER! -${sprawlCounterDmg} DMG`;
+          playSound('heavy');
+          screenShake = 11;
+          spawnParticles(this.x, hitY + 15, '#2dd4bf', 15);
+          addFloatingText(opponent.x, hitY - 30, `SPRAWL! 태클 방어 반격 -${sprawlCounterDmg}`, '#2dd4bf');
+
+          if (this.hp <= 0) {
+            this.state = 'ko';
+            startCelebrationOrEnd(opponent, 'KO');
+          }
+          return;
+        }
+
+        const slamDmg = Math.max(2, Math.round(9 * this.grappleMult * DAMAGE_SCALE));
+        opponent.hp = Math.max(0, opponent.hp - slamDmg);
+        opponent.x += this.dir * 22;
+        jumbotronTicker = `TAKEDOWN! -${slamDmg} DMG`;
+
+        if (opponent.hp <= 0) {
+          opponent.state = 'ko';
+          startCelebrationOrEnd(this, 'KO');
+          return;
+        }
+
+        this.state = 'ground_top';
+        this.x = opponent.x - this.dir * 10;
+        opponent.state = 'downed';
+
+        playSound('slam');
+        screenShake = 14;
+        spawnParticles(opponent.x, canvas.height * 0.78, '#a78bfa', 18);
+        addFloatingText(opponent.x, hitY - 25, `TAKEDOWN! 주짓수 찬스!`, '#c4b5fd');
+
+        if (this.isPlayer) {
+          groundTimer = 3.5;
+          setGroundUI(true);
+        } else {
+          groundMode = true;
+          this.aiCooldown = 0.75;
+        }
+        return;
+      }
+
+      const baseDmg = {
+        jab: 7 * this.punchMult,
+        hook: 17 * this.punchMult,
+        calf: 11 * this.kickMult,
+        kick: 15 * this.kickMult,
+        knee: 23 * this.kickMult
+      };
+
+      let dmg = Math.max(1, Math.round(baseDmg[this.attackType] * DAMAGE_SCALE));
+      const isCounter = opponent.state === 'attack' && !opponent.hitApplied;
+      if (isCounter) dmg = Math.round(dmg * 1.35);
+
+      if (opponent.state === 'guard' && opponent.stamina > 5 && this.attackType !== 'calf') {
+        const blockedDmg = Math.max(1, Math.round(dmg * 0.2));
+        opponent.hp = Math.max(0, opponent.hp - blockedDmg);
+        opponent.stamina = Math.max(0, opponent.stamina - dmg * 0.75);
+        opponent.x += this.dir * 10;
+        jumbotronTicker = `GUARDED HIT (-${blockedDmg})`;
+        playSound('block');
+        spawnParticles(opponent.x, hitY, '#38bdf8', 6);
+        addFloatingText(opponent.x, hitY - 25, `GUARD -${blockedDmg}`, '#7dd3fc');
+      } else {
+        opponent.hp = Math.max(0, opponent.hp - dmg);
+        opponent.state = 'hurt';
+        opponent.stateTimer = this.attackType === 'jab' ? 0.14 : 0.28;
+        opponent.x += this.dir * (this.attackType === 'jab' ? 12 : 28);
+
+        if (this.attackType === 'calf') {
+          opponent.calfSlowTimer = 3.5;
+          jumbotronTicker = `CALF KICK! -${dmg} DMG`;
+          playSound('calf');
+          screenShake = 7;
+          spawnParticles(opponent.x, canvas.height * 0.74, '#fbbf24', 12);
+          addFloatingText(opponent.x, hitY - 20, `CALF KICK! -${dmg} (이속↓)`, '#fbbf24');
+        } else if (this.attackType === 'knee') {
+          jumbotronTicker = `FLYING KNEE! -${dmg} DMG`;
+          playSound('heavy');
+          screenShake = 15;
+          spawnParticles(opponent.x, hitY - 15, '#f472b6', 22);
+          addFloatingText(opponent.x, hitY - 35, `FLYING KNEE!! -${dmg}`, '#f472b6');
+        } else {
+          const strikeLabel = this.attackType === 'hook' ? 'HOOK' : (this.attackType === 'kick' ? 'HIGH KICK' : 'JAB');
+          jumbotronTicker = `${isCounter ? 'COUNTER ' : ''}${strikeLabel}! -${dmg} DMG`;
+          playSound(this.attackType === 'jab' ? 'jab' : 'heavy');
+          screenShake = this.attackType === 'jab' ? 4 : 12;
+          spawnParticles(opponent.x, hitY, '#ef233c', this.attackType === 'jab' ? 8 : 20);
+          const label = isCounter ? `COUNTER! -${dmg}` : `-${dmg}`;
+          addFloatingText(opponent.x, hitY - 30, label, isCounter ? '#fbbf24' : '#ff4d6d');
+        }
+      }
+
+      if (opponent.hp <= 0) {
+        opponent.state = 'ko';
+        startCelebrationOrEnd(this, 'KO');
+      }
+    }
+
+    draw() {
+      const groundY = canvas.height * 0.82;
+      const skinBase = this.profile.skinBase;
+      const skinShade = this.profile.skinShade;
+      const shortsColor = this.profile.shorts;
+      const shortsTrim = this.profile.trim;
+      const gloveColor = '#18181b';
+      const tapeColor = this.isPlayer ? '#ef233c' : '#3b82f6';
+
+      ctx.save();
+      ctx.translate(this.x, groundY);
+
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+      ctx.beginPath();
+      const shadowScale = this.state === 'backflip' ? Math.max(0.4, 1 + this.celebOffsetY / 220) : 1;
+      ctx.ellipse(0, 0, 34 * shadowScale, 9 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (this.state === 'backflip') {
+        ctx.translate(0, this.celebOffsetY - 60);
+        ctx.rotate(this.celebRot);
+        ctx.translate(0, 60);
+      }
+
+      if (this.state === 'ko' || this.state === 'downed' || this.state === 'bjj_trapped') {
+        ctx.rotate((-this.dir * Math.PI) / 2);
+        ctx.translate(0, -14);
+      }
+
+      const t = Date.now() * 0.013;
+      const bounce = (this.state === 'idle' || this.state === 'glove_touch') ? Math.abs(Math.sin(t)) * -4 : 0;
+      const jumpY = (this.state === 'attack' && this.attackType === 'knee') ? -38 : 0;
+      const crouchY = (this.state === 'attack' && this.attackType === 'tackle') ? 22
+                    : (this.state === 'sprawl') ? 26
+                    : (this.state === 'ground_top' || this.state === 'bjj_lock') ? 40 : 0;
+      ctx.translate(0, bounce + jumpY + crouchY);
+
+      const legStride = (this.state === 'idle' || this.state === 'glove_touch') ? Math.sin(t) * 3 : 0;
+
+      ctx.strokeStyle = skinShade;
+      ctx.lineWidth = 12;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-8 * this.dir, -50);
+      if (this.state === 'sprawl') {
+        ctx.lineTo(-42 * this.dir, -22);
+        ctx.lineTo(-68 * this.dir, -4);
+      } else if (this.state === 'backflip') {
+        ctx.lineTo(-18 * this.dir, -42);
+        ctx.lineTo(-8 * this.dir, -20);
+      } else {
+        ctx.lineTo((-18 - legStride) * this.dir, -25);
+        ctx.lineTo((-22 - legStride) * this.dir, -4);
+      }
+      ctx.stroke();
+
+      ctx.strokeStyle = skinBase;
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.moveTo(8 * this.dir, -50);
+      if (this.state === 'attack' && this.attackType === 'kick') {
+        ctx.lineTo(44 * this.dir, -68);
+        ctx.lineTo(86 * this.dir, -112);
+      } else if (this.state === 'attack' && this.attackType === 'calf') {
+        ctx.lineTo(45 * this.dir, -34);
+        ctx.lineTo(82 * this.dir, -16);
+      } else if (this.state === 'attack' && this.attackType === 'knee') {
+        ctx.lineTo(46 * this.dir, -72);
+        ctx.lineTo(28 * this.dir, -36);
+      } else if (this.state === 'bjj_lock' && this.bjjType === 'triangle') {
+        ctx.lineTo(42 * this.dir, -55);
+        ctx.lineTo(24 * this.dir, -35);
+      } else if (this.state === 'sprawl') {
+        ctx.lineTo(-32 * this.dir, -20);
+        ctx.lineTo(-56 * this.dir, -4);
+      } else if (this.state === 'backflip') {
+        ctx.lineTo(18 * this.dir, -42);
+        ctx.lineTo(8 * this.dir, -20);
+      } else {
+        ctx.lineTo((18 + legStride) * this.dir, -25);
+        ctx.lineTo((22 + legStride) * this.dir, -4);
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8fafc';
+      if (this.state !== 'sprawl' && this.state !== 'backflip') {
+        ctx.fillRect((-26 - legStride) * this.dir - 4, -10, 8, 6);
+        if (!(this.state === 'attack' && (this.attackType === 'kick' || this.attackType === 'calf' || this.attackType === 'knee'))) {
+          ctx.fillRect((22 + legStride) * this.dir - 4, -10, 8, 6);
+        }
+      }
+
+      ctx.fillStyle = shortsColor;
+      ctx.beginPath();
+      ctx.roundRect(-18, -65, 36, 24, 5);
+      ctx.fill();
+
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(-18, -65, 36, 5);
+      ctx.fillStyle = shortsTrim;
+      ctx.fillRect(10 * this.dir - 2, -60, 4, 18);
+
+      ctx.save();
+      if (this.state === 'attack' && this.attackType === 'tackle') {
+        ctx.rotate(this.dir * 0.45);
+      } else if (this.state === 'sprawl') {
+        ctx.rotate(this.dir * 0.55);
+      } else if (this.state === 'hurt') {
+        ctx.rotate(-this.dir * 0.22);
+      } else if (this.state === 'bjj_lock' && this.bjjType === 'armbar') {
+        ctx.rotate(-this.dir * 0.55);
+      }
+
+      ctx.fillStyle = this.state === 'hurt' ? '#fecdd3' : skinBase;
+      ctx.beginPath();
+      ctx.moveTo(-19, -106);
+      ctx.lineTo(19, -106);
+      ctx.lineTo(14, -64);
+      ctx.lineTo(-14, -64);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = skinShade;
+      ctx.globalAlpha = 0.35;
+      ctx.fillRect(-12, -98, 24, 9);
+      ctx.fillRect(-8, -85, 16, 16);
+      ctx.globalAlpha = 1.0;
+
+      ctx.fillStyle = skinBase;
+      ctx.beginPath();
+      ctx.arc(this.dir * 3, -120, 14.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (this.profile.hair === 'short') {
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(this.dir * 2, -124, 14.5, Math.PI * 1.05, Math.PI * 1.95);
+        ctx.fill();
+      } else if (this.profile.hair === 'mohawk') {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(this.dir * 1 - 3, -137, 6, 9);
+      } else if (this.profile.hair === 'beard') {
+        ctx.fillStyle = '#3f2e21';
+        ctx.beginPath();
+        ctx.arc(this.dir * 5, -116, 10.5, 0.05 * Math.PI, 0.95 * Math.PI);
+        ctx.fill();
+      }
+
+      let frontGloveX = 24 * this.dir;
+      let frontGloveY = -98 + Math.sin(t * 2) * 2;
+      let backGloveX = 12 * this.dir;
+      let backGloveY = -104;
+
+      if (this.state === 'glove_touch') {
+        frontGloveX = 36 * this.dir;
+        frontGloveY = -104;
+      } else if (this.state === 'guard') {
+        frontGloveX = 17 * this.dir;
+        frontGloveY = -116;
+        backGloveX = 12 * this.dir;
+        backGloveY = -114;
+      } else if (this.state === 'sprawl') {
+        frontGloveX = 28 * this.dir;
+        frontGloveY = -78;
+        backGloveX = 22 * this.dir;
+        backGloveY = -75;
+      } else if (this.state === 'champion') {
+        frontGloveX = 26 * this.dir;
+        frontGloveY = -138;
+        backGloveX = -22 * this.dir;
+        backGloveY = -138;
+      } else if (this.state === 'attack') {
+        if (this.attackType === 'jab') {
+          frontGloveX = 66 * this.dir;
+          frontGloveY = -114;
+        } else if (this.attackType === 'hook') {
+          frontGloveX = 74 * this.dir;
+          frontGloveY = -112;
+        } else if (this.attackType === 'knee') {
+          frontGloveX = 48 * this.dir;
+          frontGloveY = -112;
+          backGloveX = 44 * this.dir;
+          backGloveY = -108;
+        } else if (this.attackType === 'tackle') {
+          frontGloveX = 48 * this.dir;
+          frontGloveY = -75;
+          backGloveX = 44 * this.dir;
+          backGloveY = -70;
+        }
+      } else if (this.state === 'ground_top') {
+        frontGloveX = 24 * this.dir;
+        frontGloveY = -76;
+        backGloveX = 16 * this.dir;
+        backGloveY = -84;
+      } else if (this.state === 'bjj_lock') {
+        frontGloveX = 32 * this.dir;
+        frontGloveY = -74;
+        backGloveX = 28 * this.dir;
+        backGloveY = -70;
+      }
+
+      ctx.strokeStyle = skinShade;
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(-4 * this.dir, -98);
+      ctx.lineTo(backGloveX, backGloveY);
+      ctx.stroke();
+      this.drawUFCGlove(backGloveX, backGloveY, gloveColor, tapeColor);
+
+      ctx.strokeStyle = skinBase;
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(6 * this.dir, -98);
+      ctx.lineTo(frontGloveX, frontGloveY);
+      ctx.stroke();
+      this.drawUFCGlove(frontGloveX, frontGloveY, gloveColor, tapeColor);
+
+      ctx.restore();
+
+      if (this.hasBelt) {
+        drawUFCBelt(0, -63, 1.0);
+      }
+
+      if (this.state === 'guard') {
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(12 * this.dir, -98, 40, -Math.PI * 0.4, Math.PI * 0.4);
+        ctx.stroke();
+      } else if (this.state === 'sprawl') {
+        ctx.strokeStyle = 'rgba(45, 212, 191, 0.85)';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(14 * this.dir, -72, 42, -Math.PI * 0.2, Math.PI * 0.45);
+        ctx.stroke();
+      }
+
+      if (this.calfSlowTimer > 0 && this.state !== 'ko') {
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🦵 LEG HURT', 0, -142);
+      }
+
+      ctx.restore();
+    }
+
+    drawUFCGlove(gx, gy, gloveColor, tapeColor) {
+      ctx.fillStyle = gloveColor;
+      ctx.beginPath();
+      ctx.arc(gx, gy, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = tapeColor;
+      ctx.fillRect(gx - 4 * this.dir - 3, gy - 3, 6, 6);
+    }
+  }
+
+  let player = new Fighter(true, DIVISIONS.flyweight.fighters[0]);
+  let ai = new Fighter(false, DIVISIONS.flyweight.fighters[1]);
+
+  function spawnParticles(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x, y,
+        vx: (Math.random() - 0.5) * 300,
+        vy: (Math.random() - 0.75) * 270,
+        life: 0.35 + Math.random() * 0.2,
+        color,
+        size: 3 + Math.random() * 4
+      });
+    }
+  }
+
+  function addFloatingText(x, y, text, color) {
+    floatingTexts.push({ x, y, text, color, life: 0.9 });
+  }
+
+  function showBanner(text, duration = 1100) {
+    const b = document.getElementById('banner');
+    b.textContent = text;
+    b.classList.add('show');
+    if (duration > 0) {
+      setTimeout(() => b.classList.remove('show'), duration);
+    }
+  }
+
+  function hideBanner() {
+    document.getElementById('banner').classList.remove('show');
+  }
+
+  function startGame() {
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('end-screen').classList.add('hidden');
+    setGroundUI(false);
+
+    const p1Profile = getFighterById(selectedFighterId);
+    const aiProfile = getOpponentInDivision(selectedDivision, selectedFighterId);
+    const divInfo = DIVISIONS[selectedDivision];
+
+    document.getElementById('p1-label').textContent = `${p1Profile.name} (${divInfo.ko})`;
+    document.getElementById('ai-label').textContent = `${aiProfile.name} (${divInfo.ko})`;
+
+    round = 1;
+    player = new Fighter(true, p1Profile);
+    ai = new Fighter(false, aiProfile);
+    startRoundIntro();
+  }
+
+  function startRoundIntro() {
+    timeLeft = roundDuration;
+    timerAccum = 0;
+    setGroundUI(false);
+    player.resetStats();
+    ai.resetStats();
+    ai.maxHp = ai.profile.hp + (round - 1) * 12;
+    ai.hp = ai.maxHp;
+
+    const timerEl = document.getElementById('timer-text');
+    timerEl.classList.remove('warning');
+    timerEl.textContent = timeLeft;
+    document.getElementById('round-text').textContent = `ROUND ${round} / ${maxRounds}`;
+
+    gamePhase = 'intro';
+    introTimer = 3.8;
+    gloveTouched = false;
+    lastCountSec = 4;
+    jumbotronTicker = `${DIVISIONS[selectedDivision].ko} · ROUND ${round} GLOVE TOUCH`;
+    showBanner(`ROUND ${round} - GLOVE TOUCH`, 0);
+
+    lastTime = performance.now();
+    requestAnimationFrame(gameLoop);
+  }
+
+  function startCelebrationOrEnd(winner, method = 'KO', subDetail = '') {
+    setGroundUI(false);
+
+    if (!winner.isPlayer) {
+      gamePhase = 'end';
+      jumbotronTicker = method === 'SUBMISSION' ? "TAP OUT - DEFEAT" : "KO - DEFEAT";
+      playSound('bell');
+      showBanner(method === 'SUBMISSION' ? "TAPPED OUT!" : "KO! DEFEAT!", 1600);
+      setTimeout(() => {
+        document.getElementById('result-title').textContent = "💀 DEFEAT";
+        document.getElementById('result-title').style.background = "linear-gradient(90deg, #94a3b8, #475569)";
+        document.getElementById('result-title').style.webkitBackgroundClip = "text";
+        document.getElementById('result-desc').textContent = method === 'SUBMISSION'
+          ? `${DIVISIONS[selectedDivision].ko} ${round}라운드 상대의 ${subDetail}에 걸려 탭아웃했습니다.`
+          : `${DIVISIONS[selectedDivision].ko} ${round}라운드에서 강타를 허용해 쓰러졌습니다.`;
+        document.getElementById('end-screen').classList.remove('hidden');
+      }, 1500);
+      return;
+    }
+
+    gamePhase = 'celebration';
+    celebTimer = 0;
+    beltAwarded = false;
+    danaX = canvas.width + 50;
+    jumbotronTicker = `${DIVISIONS[selectedDivision].ko} NEW CHAMPION!`;
+    winMethodText = method === 'SUBMISSION'
+      ? `${DIVISIONS[selectedDivision].ko} ${round}라운드 ${subDetail} 서브미션 승리!`
+      : (method === 'DECISION'
+        ? `${DIVISIONS[selectedDivision].ko} 3라운드 혈투 끝에 판정승!`
+        : `${DIVISIONS[selectedDivision].ko} ${round}라운드 화끈한 KO 승리!`);
+
+    playSound('bell');
+    showBanner(method === 'SUBMISSION' ? "SUBMISSION VICTORY!" : "KO! VICTORY!", 1400);
+  }
+
+  function handleTimeOver() {
+    setGroundUI(false);
+    playSound('bell');
+
+    if (round < maxRounds) {
+      gamePhase = 'pause';
+      jumbotronTicker = `END OF ROUND ${round}`;
+      showBanner("TIME OVER! NEXT ROUND", 1400);
+      round++;
+      setTimeout(startRoundIntro, 1550);
+    } else {
+      const p1Ratio = player.hp / player.maxHp;
+      const aiRatio = ai.hp / ai.maxHp;
+      const isWin = p1Ratio >= aiRatio;
+      startCelebrationOrEnd(isWin ? player : ai, 'DECISION');
+    }
+  }
+
+  function resetToMenu() {
+    gamePhase = 'menu';
+    document.getElementById('end-screen').classList.add('hidden');
+    document.getElementById('start-screen').classList.remove('hidden');
+  }
+
+  // 경기장 상단 대형 LED 전광판 렌더링
+  function drawJumbotron(w, topY) {
+    const boardW = Math.min(w - 28, 376);
+    const boardH = 54;
+    const bx = (w - boardW) / 2;
+    const by = topY;
+
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(bx + 36, 0);
+    ctx.lineTo(bx + 36, by);
+    ctx.moveTo(bx + boardW - 36, 0);
+    ctx.lineTo(bx + boardW - 36, by);
+    ctx.stroke();
+
+    ctx.save();
+    ctx.fillStyle = '#09090d';
+    ctx.strokeStyle = '#ef233c';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, boardW, boardH, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#05070c';
+    ctx.fillRect(bx + 4, by + 4, boardW - 8, boardH - 8);
+
+    ctx.fillStyle = '#ef233c';
+    ctx.beginPath();
+    ctx.roundRect(bx + 10, by + 8, 34, 13, 3);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 8.5px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('LIVE', bx + 27, by + 17.5);
+
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = '800 9.5px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`${DIVISIONS[selectedDivision].ko} · R${round}/${maxRounds}`, bx + 50, by + 17.5);
+
+    ctx.fillStyle = timeLeft <= 5 ? '#ff4d6d' : '#f8fafc';
+    ctx.font = '900 13px monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(`00:${String(Math.max(0, timeLeft)).padStart(2, '0')}`, bx + boardW - 10, by + 18.5);
+
+    const p1Pct = Math.round((player.hp / player.maxHp) * 100);
+    const aiPct = Math.round((ai.hp / ai.maxHp) * 100);
+
+    ctx.fillStyle = '#ff4d6d';
+    ctx.font = '800 9px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`RED ${p1Pct}%`, bx + 10, by + 32.5);
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.textAlign = 'right';
+    ctx.fillText(`BLUE ${aiPct}%`, bx + boardW - 10, by + 32.5);
+
+    ctx.fillStyle = '#22d3ee';
+    ctx.font = '900 10.5px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(jumbotronTicker, bx + boardW / 2, by + 46);
+
+    ctx.restore();
+  }
+
+  function drawArena() {
+    const w = canvas.width;
+    const h = canvas.height;
+    const floorY = h * 0.82;
+    const fenceTop = floorY - 116;
+
+    const bgGrad = ctx.createRadialGradient(w / 2, h * 0.15, 25, w / 2, h * 0.35, w * 0.85);
+    bgGrad.addColorStop(0, '#272736');
+    bgGrad.addColorStop(0.6, '#121218');
+    bgGrad.addColorStop(1, '#08080b');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    const standTop = fenceTop - 64;
+    ctx.fillStyle = '#0d0d12';
+    ctx.fillRect(0, standTop, w, 70);
+
+    const cheerBoost = (screenShake > 2 || gamePhase === 'celebration') ? 5.5 : 1.5;
+    const now = Date.now() * 0.006;
+
+    for (let m of crowdMembers) {
+      const baseY = standTop + 14 + m.row * 17;
+      const jump = Math.abs(Math.sin(now + m.phase)) * cheerBoost;
+      const cy = baseY - jump;
+
+      ctx.fillStyle = m.shirt;
+      ctx.beginPath();
+      ctx.roundRect(m.x - 7, cy, 14, 15, 4);
+      ctx.fill();
+
+      ctx.fillStyle = '#a1887f';
+      ctx.beginPath();
+      ctx.arc(m.x, cy - 4, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      if ((m.hasPhone || gamePhase === 'celebration') && Math.sin(now * 2.5 + m.phase) > 0.65) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.beginPath();
+        ctx.arc(m.x + 5, cy - 8, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.13)';
+    ctx.lineWidth = 1.4;
+    for (let x = -20; x < w + 20; x += 18) {
+      ctx.beginPath();
+      ctx.moveTo(x, fenceTop);
+      ctx.lineTo(x + 18, floorY);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(x + 18, fenceTop);
+      ctx.lineTo(x, floorY);
+      ctx.stroke();
+    }
+
+    const pillars = [
+      { x: 18, color: '#d90429' },
+      { x: w * 0.5, color: '#18181b' },
+      { x: w - 18, color: '#2563eb' }
+    ];
+    for (let p of pillars) {
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - 8, fenceTop - 6, 16, floorY - fenceTop + 6);
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.fillRect(p.x - 3, fenceTop - 6, 3, floorY - fenceTop + 6);
+    }
+
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(0, fenceTop - 7, w, 9);
+    ctx.fillStyle = '#d90429';
+    ctx.fillRect(w * 0.36, fenceTop - 7, w * 0.28, 9);
+
+    const matGrad = ctx.createLinearGradient(0, floorY - 12, 0, h);
+    matGrad.addColorStop(0, '#333742');
+    matGrad.addColorStop(1, '#1b1e26');
+    ctx.fillStyle = matGrad;
+    ctx.fillRect(0, floorY - 12, w, h - floorY + 12);
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(w / 2, floorY + 15, w * 0.38, 18, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.font = '900 italic 21px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('OCTAGON', w / 2, floorY + 21);
+
+    drawJumbotron(w, 6);
+  }
+
+  function updateHUD() {
+    document.getElementById('p1-hp').style.width = `${(player.hp / player.maxHp) * 100}%`;
+    document.getElementById('ai-hp').style.width = `${(ai.hp / ai.maxHp) * 100}%`;
+    document.getElementById('p1-stamina').style.width = `${player.stamina}%`;
+    document.getElementById('ai-stamina').style.width = `${ai.stamina}%`;
+  }
+
+  function gameLoop(now) {
+    if (gamePhase === 'menu' || gamePhase === 'end') return;
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    if (gamePhase === 'intro') {
+      introTimer -= dt;
+      const midX = canvas.width * 0.5;
+
+      if (introTimer > 3.0) {
+        player.x += (midX - 36 - player.x) * 6 * dt;
+        ai.x += (midX + 36 - ai.x) * 6 * dt;
+        player.state = 'glove_touch';
+        ai.state = 'glove_touch';
+
+        if (!gloveTouched && Math.abs((ai.x - player.x) - 72) < 12) {
+          gloveTouched = true;
+          jumbotronTicker = "GLOVE TOUCH - GET READY!";
+          playSound('touch');
+          spawnParticles(midX, canvas.height * 0.56, '#fbbf24', 12);
+          addFloatingText(midX, canvas.height * 0.46, "🤝 GLOVE TOUCH!", "#fbbf24");
+        }
+      } else if (introTimer > 0) {
+        player.x += (canvas.width * 0.34 - player.x) * 5 * dt;
+        ai.x += (canvas.width * 0.66 - ai.x) * 5 * dt;
+        player.state = 'idle';
+        ai.state = 'idle';
+
+        const countSec = Math.ceil(introTimer);
+        if (countSec !== lastCountSec && countSec >= 1 && countSec <= 3) {
+          lastCountSec = countSec;
+          jumbotronTicker = `STARTING IN ${countSec}...`;
+          playSound('tick');
+          showBanner(`${countSec}`, 0);
+        }
+      } else {
+        gamePhase = 'fight';
+        jumbotronTicker = `${player.profile.name} VS ${ai.profile.name}`;
+        playSound('bell');
+        showBanner("FIGHT!", 850);
+      }
+    }
+
+    if (gamePhase === 'fight') {
+      timerAccum += dt;
+      if (timerAccum >= 1) {
+        timerAccum -= 1;
+        timeLeft--;
+        const timerEl = document.getElementById('timer-text');
+        timerEl.textContent = timeLeft;
+        if (timeLeft <= 5) timerEl.classList.add('warning');
+
+        if (timeLeft <= 0) {
+          handleTimeOver();
+          return;
+        }
+      }
+
+      player.update(dt, ai);
+      ai.update(dt, player);
+      referee.update(dt, player, ai);
+      updateHUD();
+    }
+
+    if (gamePhase === 'celebration') {
+      celebTimer += dt;
+      const centerX = canvas.width * 0.45;
+
+      if (celebTimer < 1.2) {
+        player.x += (centerX - player.x) * 5 * dt;
+        player.dir = 1;
+        player.state = 'backflip';
+        const p = celebTimer / 1.2;
+        player.celebOffsetY = -Math.sin(p * Math.PI) * 140;
+        player.celebRot = -p * Math.PI * 2;
+      } else if (celebTimer < 2.8) {
+        player.state = 'champion';
+        player.celebOffsetY = 0;
+        player.celebRot = 0;
+        if (celebTimer < 1.35) {
+          jumbotronTicker = "BACKFLIP CELEBRATION!";
+          showBanner("🤸 BACKFLIP CELEBRATION!", 1300);
+        }
+
+        const targetDanaX = player.x + 56;
+        danaX += (targetDanaX - danaX) * 4.5 * dt;
+      } else if (celebTimer < 4.5) {
+        danaX = player.x + 56;
+        if (!beltAwarded) {
+          beltAwarded = true;
+          player.hasBelt = true;
+          jumbotronTicker = "AND NEW UFC CHAMPION!";
+          playSound('fanfare');
+          spawnParticles(player.x, canvas.height * 0.56, '#fbbf24', 35);
+          showBanner("🏆 AND NEW UFC CHAMPION!", 1600);
+          addFloatingText(player.x, canvas.height * 0.42, "데이나 화이트: 챔피언 벨트 수여!", "#fbbf24");
+        }
+      } else {
+        gamePhase = 'end';
+        hideBanner();
+        document.getElementById('result-title').textContent = "🏆 AND NEW UFC CHAMPION!";
+        document.getElementById('result-title').style.background = "linear-gradient(90deg, #fbbf24, #ef233c)";
+        document.getElementById('result-title').style.webkitBackgroundClip = "text";
+        document.getElementById('result-desc').textContent = `${winMethodText} 데이나 화이트가 직접 챔피언 벨트를 수여했습니다!`;
+        document.getElementById('end-screen').classList.remove('hidden');
+        return;
+      }
+    }
+
+    ctx.save();
+    if (screenShake > 0) {
+      const dx = (Math.random() - 0.5) * screenShake * 2;
+      const dy = (Math.random() - 0.5) * screenShake * 2;
+      ctx.translate(dx, dy);
+      screenShake = Math.max(0, screenShake - 48 * dt);
+    }
+
+    drawArena();
+    referee.draw();
+    ai.draw();
+    player.draw();
+
+    if (gamePhase === 'celebration' && celebTimer >= 1.2) {
+      drawDanaWhite(danaX, canvas.height * 0.82, !beltAwarded);
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 520 * dt;
+      p.life -= dt;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+      } else {
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = Math.max(0, p.life * 2);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y -= 48 * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) {
+        floatingTexts.splice(i, 1);
+      } else {
+        ctx.font = '900 14.5px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = ft.color;
+        ctx.globalAlpha = Math.min(1, ft.life * 2);
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    ctx.restore();
+    requestAnimationFrame(gameLoop);
+  }
+
+  function bindHoldButton(id, keyName) {
+    const btn = document.getElementById(id);
+    const press = (e) => {
+      e.preventDefault();
+      keys[keyName] = true;
+      btn.classList.add('active');
+    };
+    const release = (e) => {
+      e.preventDefault();
+      keys[keyName] = false;
+      btn.classList.remove('active');
+    };
+    btn.addEventListener('touchstart', press, { passive: false });
+    btn.addEventListener('touchend', release);
+    btn.addEventListener('touchcancel', release);
+    btn.addEventListener('mousedown', press);
+    btn.addEventListener('mouseup', release);
+    btn.addEventListener('mouseleave', release);
+  }
+
+  function bindAttackButton(id, attackType) {
+    const btn = document.getElementById(id);
+    const trigger = (e) => {
+      e.preventDefault();
+      if (gamePhase === 'fight' && !groundMode) player.startAttack(attackType);
+    };
+    btn.addEventListener('touchstart', trigger, { passive: false });
+    btn.addEventListener('mousedown', trigger);
+  }
+
+  function bindGroundButton(id, moveType) {
+    const btn = document.getElementById(id);
+    const trigger = (e) => {
+      e.preventDefault();
+      if (gamePhase === 'fight' && groundMode) player.executeGroundMove(moveType, ai);
+    };
+    btn.addEventListener('touchstart', trigger, { passive: false });
+    btn.addEventListener('mousedown', trigger);
+  }
+
+  bindHoldButton('btn-left', 'left');
+  bindHoldButton('btn-right', 'right');
+  bindHoldButton('btn-guard', 'guard');
+  bindHoldButton('btn-sprawl', 'sprawl');
+
+  bindAttackButton('btn-jab', 'jab');
+  bindAttackButton('btn-hook', 'hook');
+  bindAttackButton('btn-calf', 'calf');
+  bindAttackButton('btn-kick', 'kick');
+  bindAttackButton('btn-knee', 'knee');
+  bindAttackButton('btn-tackle', 'tackle');
+
+  bindGroundButton('btn-armbar', 'armbar');
+  bindGroundButton('btn-rnc', 'rnc');
+  bindGroundButton('btn-triangle', 'triangle');
+  bindGroundButton('btn-pound', 'pound');
+</script>
+</body>
+</html>
